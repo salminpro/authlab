@@ -11,11 +11,11 @@ const SUPABASE_URL =
 // Вставь сюда актуальный Publishable key из Supabase.
 // Не используй secret или service_role key.
 const SUPABASE_ANON_KEY =
-  "ВСТАВЬТЕ_СВОЙ_PUBLISHABLE_KEY";
+  "sb_publishable_GfAcESfUwY_S1UPIdXaLLg_RRL1dXxl";
 
 const configured =
-  SUPABASE_URL.startsWith("https://") &&
-  SUPABASE_ANON_KEY.startsWith("sb_publishable_");
+  SUPABASE_URL.startsWith("https://nyhvigbiibdlvollaiuu.supabase.co") &&
+  SUPABASE_ANON_KEY.startsWith("sb_publishable_GfAcESfUwY_S1UPIdXaLLg_RRL1dXxl");
 
 const supabase = configured
   ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
