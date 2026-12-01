@@ -4,24 +4,23 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 /*
   AUTHLAB — МОДУЛЬ АУТЕНТИФИКАЦИИ
 
-  Supabase:
-  Project URL и Publishable Key предназначены для браузера.
-  НИКОГДА не используйте здесь Secret или service_role key.
+  Регистрация, вход, восстановление пароля
+  и личный кабинет на базе Supabase Auth.
 */
 
 // ==========================================
 // 1. ПОДКЛЮЧЕНИЕ SUPABASE
 // ==========================================
 
-const SUPABASE_URL = "https://nyhvigbiibdlvollaiuu.supabase.co";
+const SUPABASE_URL =
+  "https://nyhvigbiibdlvollaiuu.supabase.co";
 
 const SUPABASE_ANON_KEY =
-  "sb_publishable_GfAcESfUwY_S1UPIdXaLLg_RRL1dXxl";
+  "sb_publishable_GfAcESfUwY_S1UPIdXaLLR1dXxl";
 
 const configured =
   SUPABASE_URL.startsWith("https://") &&
-  !SUPABASE_URL.includes("ВСТАВЬТЕ") &&
-  !SUPABASE_ANON_KEY.includes("ВСТАВЬТЕ");
+  SUPABASE_ANON_KEY.startsWith("sb_publishable_");
 
 const supabase = configured
   ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -50,12 +49,15 @@ const views = [
 let mode = "login";
 let busy = false;
 
-// Специальный параметр указывает,
-// что пользователь восстанавливает пароль.
-
 let recoveryMode =
-  new URLSearchParams(window.location.search).get("flow") === "recovery" ||
+  new URLSearchParams(window.location.search)
+    .get("flow") === "recovery" ||
   window.location.hash.includes("type=recovery");
+
+// Таймер повторной отправки
+
+let resetCooldownUntil = 0;
+let resetCooldownTimer = null;
 
 
 // ==========================================
@@ -64,7 +66,9 @@ let recoveryMode =
 
 function showView(id) {
   views.forEach(view => {
-    $(view).hidden = view !== id;
+    if ($(view)) {
+      $(view).hidden = view !== id;
+    }
   });
 
   clearMessage();
@@ -96,34 +100,84 @@ function clearErrors() {
     "newPasswordError",
     "newPasswordConfirmError"
   ].forEach(id => {
-    $(id).textContent = "";
-  });
-}
-
-function setBusy(value) {
-  busy = value;
-
-  document.querySelectorAll("button[type=submit]").forEach(button => {
-    if (value) {
-      if (!button.dataset.originalHTML) {
-        button.dataset.originalHTML = button.innerHTML;
-      }
-
-      button.disabled = true;
-      button.textContent = "Подождите…";
-    } else {
-      button.disabled = false;
-
-      if (button.dataset.originalHTML) {
-        button.innerHTML = button.dataset.originalHTML;
-      }
+    if ($(id)) {
+      $(id).textContent = "";
     }
   });
 }
 
 
 // ==========================================
-// 4. ПРОВЕРКА ДАННЫХ
+// 4. БЛОКИРОВКА КНОПОК
+// ==========================================
+
+function setBusy(value) {
+  busy = value;
+
+  document.querySelectorAll("button[type=submit]")
+    .forEach(button => {
+      if (value) {
+        if (!button.dataset.originalHTML) {
+          button.dataset.originalHTML = button.innerHTML;
+        }
+
+        button.disabled = true;
+        button.textContent = "Подождите…";
+      } else {
+        button.disabled = false;
+
+        if (button.dataset.originalHTML) {
+          button.innerHTML = button.dataset.originalHTML;
+        }
+      }
+    });
+}
+
+
+// ==========================================
+// 5. ТАЙМЕР ПОВТОРНОЙ ОТПРАВКИ
+// ==========================================
+
+function startResetCooldown(seconds = 60) {
+  resetCooldownUntil =
+    Date.now() + seconds * 1000;
+
+  const button = $("resetForm")
+    ?.querySelector('button[type="submit"]');
+
+  if (!button) return;
+
+  clearInterval(resetCooldownTimer);
+
+  function updateButton() {
+    const remaining = Math.ceil(
+      (resetCooldownUntil - Date.now()) / 1000
+    );
+
+    if (remaining <= 0) {
+      clearInterval(resetCooldownTimer);
+
+      button.disabled = false;
+      button.textContent = "Отправить письмо";
+
+      return;
+    }
+
+    button.disabled = true;
+
+    button.textContent =
+      `Повторить через ${remaining} сек.`;
+  }
+
+  updateButton();
+
+  resetCooldownTimer =
+    setInterval(updateButton, 1000);
+}
+
+
+// ==========================================
+// 6. ПРОВЕРКА ДАННЫХ
 // ==========================================
 
 function validEmail(value) {
@@ -131,9 +185,9 @@ function validEmail(value) {
 }
 
 function ensureConfigured() {
-  if (!configured) {
+  if (!configured || !supabase) {
     message(
-      "Необходимо подключить Supabase. Проверьте настройки в app.js.",
+      "Необходимо проверить подключение Supabase.",
       "error"
     );
 
@@ -144,7 +198,9 @@ function ensureConfigured() {
 }
 
 function readableError(error) {
-  const text = (error?.message || "").toLowerCase();
+  const text = (
+    `${error?.code || ""} ${error?.message || ""} ${error?.status || ""}`
+  ).toLowerCase().replace(/[_-]+/g, " ");
 
   if (
     text.includes("invalid login") ||
@@ -157,8 +213,12 @@ function readableError(error) {
     return "Сначала подтвердите электронную почту.";
   }
 
-  if (text.includes("rate limit")) {
-    return "Слишком много попыток. Попробуйте позже.";
+  if (
+    text.includes("rate limit") ||
+    text.includes("too many requests") ||
+    text.includes("429")
+  ) {
+    return "Слишком много попыток. Подождите и попробуйте позже.";
   }
 
   if (
@@ -189,7 +249,7 @@ function readableError(error) {
 
 
 // ==========================================
-// 5. ПЕРЕКЛЮЧЕНИЕ ВХОДА И РЕГИСТРАЦИИ
+// 7. ПЕРЕКЛЮЧЕНИЕ ВХОДА И РЕГИСТРАЦИИ
 // ==========================================
 
 function setMode(nextMode) {
@@ -198,12 +258,16 @@ function setMode(nextMode) {
   clearErrors();
   clearMessage();
 
-  $("nameField").hidden = mode !== "register";
-  $("confirmField").hidden = mode !== "register";
+  $("nameField").hidden =
+    mode !== "register";
+
+  $("confirmField").hidden =
+    mode !== "register";
 
   $("passwordField").hidden = false;
 
-  $("forgotBtn").hidden = mode !== "login";
+  $("forgotBtn").hidden =
+    mode !== "login";
 
   $("loginTab").classList.toggle(
     "active",
@@ -245,7 +309,8 @@ $("registerTab").addEventListener("click", () => {
 });
 
 $("forgotBtn").addEventListener("click", () => {
-  $("resetEmail").value = $("email").value.trim();
+  $("resetEmail").value =
+    $("email").value.trim();
 
   showView("resetView");
 });
@@ -256,238 +321,482 @@ $("backToAuth").addEventListener("click", () => {
 
 
 // ==========================================
-// 6. РЕГИСТРАЦИЯ И ВХОД
+// 8. РЕГИСТРАЦИЯ И ВХОД
 // ==========================================
 
-$("authForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
+$("authForm").addEventListener(
+  "submit",
+  async (event) => {
+    event.preventDefault();
 
-  clearErrors();
+    clearErrors();
 
-  if (!ensureConfigured() || busy) return;
+    if (!ensureConfigured() || busy) return;
 
-  const name = $("fullName").value.trim();
-  const email = $("email").value.trim().toLowerCase();
-  const password = $("password").value;
-  const confirmation = $("confirmPassword").value;
+    const name =
+      $("fullName").value.trim();
 
-  let valid = true;
+    const email =
+      $("email").value.trim().toLowerCase();
 
-  if (mode === "register" && name.length < 2) {
-    $("nameError").textContent =
-      "Введите имя (не менее 2 символов).";
+    const password =
+      $("password").value;
 
-    valid = false;
-  }
+    const confirmation =
+      $("confirmPassword").value;
 
-  if (!validEmail(email)) {
-    $("emailError").textContent =
-      "Введите корректный адрес почты.";
+    let valid = true;
 
-    valid = false;
-  }
+    if (mode === "register" && name.length < 2) {
+      $("nameError").textContent =
+        "Введите имя (не менее 2 символов).";
 
-  if (password.length < 8) {
-    $("passwordError").textContent =
-      "Пароль должен содержать не менее 8 символов.";
+      valid = false;
+    }
 
-    valid = false;
-  }
+    if (!validEmail(email)) {
+      $("emailError").textContent =
+        "Введите корректный адрес почты.";
 
-  if (mode === "register" && password !== confirmation) {
-    $("confirmError").textContent =
-      "Пароли не совпадают.";
+      valid = false;
+    }
 
-    valid = false;
-  }
+    if (password.length < 8) {
+      $("passwordError").textContent =
+        "Пароль должен содержать не менее 8 символов.";
 
-  if (!valid) return;
+      valid = false;
+    }
 
-  setBusy(true);
+    if (
+      mode === "register" &&
+      password !== confirmation
+    ) {
+      $("confirmError").textContent =
+        "Пароли не совпадают.";
 
-  try {
-    if (mode === "register") {
+      valid = false;
+    }
 
-      const { error } = await supabase.auth.signUp({
-        email,
-        password,
+    if (!valid) return;
 
-        options: {
-          data: {
-            full_name: name
-          },
+    setBusy(true);
 
-          emailRedirectTo:
-            `${window.location.origin}${window.location.pathname}`
+    try {
+      if (mode === "register") {
+
+        const { error } =
+          await supabase.auth.signUp({
+            email,
+            password,
+
+            options: {
+              data: {
+                full_name: name
+              },
+
+              emailRedirectTo:
+                `${window.location.origin}${window.location.pathname}`
+            }
+          });
+
+        if (error) throw error;
+
+        $("authForm").reset();
+
+        message(
+          "Регистрация отправлена. Проверьте почту и перейдите по ссылке подтверждения.",
+          "success"
+        );
+
+      } else {
+
+        const { data, error } =
+          await supabase.auth.signInWithPassword({
+            email,
+            password
+          });
+
+        if (error) throw error;
+
+        if (data.user) {
+          await renderDashboard(data.user);
         }
-      });
+      }
+
+    } catch (error) {
+
+      message(
+        readableError(error),
+        "error"
+      );
+
+    } finally {
+
+      setBusy(false);
+
+    }
+  }
+);
+
+
+// ==========================================
+// 9. ВОССТАНОВЛЕНИЕ ПАРОЛЯ
+// ==========================================
+
+$("resetForm").addEventListener(
+  "submit",
+  async (event) => {
+    event.preventDefault();
+
+    $("resetEmailError").textContent = "";
+
+    if (!ensureConfigured() || busy) return;
+
+    // Проверяем таймер
+
+    if (Date.now() < resetCooldownUntil) {
+      message(
+        "Подождите перед повторной отправкой письма.",
+        "error"
+      );
+
+      return;
+    }
+
+    const email =
+      $("resetEmail").value.trim().toLowerCase();
+
+    if (!validEmail(email)) {
+      $("resetEmailError").textContent =
+        "Введите корректный адрес почты.";
+
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      const redirectURL = new URL(
+        window.location.pathname,
+        window.location.origin
+      );
+
+      redirectURL.searchParams.set(
+        "flow",
+        "recovery"
+      );
+
+      const { error } =
+        await supabase.auth.resetPasswordForEmail(
+          email,
+          {
+            redirectTo: redirectURL.toString()
+          }
+        );
 
       if (error) throw error;
 
-      $("authForm").reset();
+      // Включаем таймер после успешного запроса
+
+      startResetCooldown(60);
 
       message(
-        "Регистрация отправлена. Проверьте почту и перейдите по ссылке подтверждения.",
+        "Если аккаунт существует, письмо со ссылкой для восстановления отправлено. Проверьте почту.",
         "success"
       );
 
-    } else {
+    } catch (error) {
 
-      const { data, error } =
-        await supabase.auth.signInWithPassword({
-          email,
+      message(
+        readableError(error),
+        "error"
+      );
+
+    } finally {
+
+      setBusy(false);
+
+    }
+  }
+);
+
+
+// ==========================================
+// 10. СОЗДАНИЕ НОВОГО ПАРОЛЯ
+// ==========================================
+
+$("newPasswordForm").addEventListener(
+  "submit",
+  async (event) => {
+    event.preventDefault();
+
+    $("newPasswordError").textContent = "";
+    $("newPasswordConfirmError").textContent = "";
+
+    if (!ensureConfigured() || busy) return;
+
+    const password =
+      $("newPassword").value;
+
+    const confirmation =
+      $("newPasswordConfirm").value;
+
+    if (password.length < 8) {
+      $("newPasswordError").textContent =
+        "Минимум 8 символов.";
+
+      return;
+    }
+
+    if (password !== confirmation) {
+      $("newPasswordConfirmError").textContent =
+        "Пароли не совпадают.";
+
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      const { error } =
+        await supabase.auth.updateUser({
           password
         });
 
       if (error) throw error;
 
-      if (data.user) {
-        await renderDashboard(data.user);
-      }
+      recoveryMode = false;
+
+      const cleanURL =
+        new URL(window.location.href);
+
+      cleanURL.searchParams.delete("flow");
+      cleanURL.hash = "";
+
+      window.history.replaceState(
+        {},
+        document.title,
+        cleanURL.toString()
+      );
+
+      $("newPasswordForm").reset();
+
+      await renderDashboard();
+
+      message(
+        "Пароль успешно изменён!",
+        "success"
+      );
+
+    } catch (error) {
+
+      message(
+        readableError(error),
+        "error"
+      );
+
+    } finally {
+
+      setBusy(false);
+
+    }
+  }
+);
+
+
+// ==========================================
+// 11. ЛИЧНЫЙ КАБИНЕТ
+// ==========================================
+
+async function renderDashboard(user = null) {
+  if (!user) {
+    const { data, error } =
+      await supabase.auth.getUser();
+
+    if (error || !data.user) {
+      showView("authView");
+      setMode("login");
+
+      return;
     }
 
-  } catch (error) {
-
-    message(readableError(error), "error");
-
-  } finally {
-
-    setBusy(false);
-
+    user = data.user;
   }
-});
+
+  $("profileEmail").textContent =
+    user.email || "Не указан";
+
+  $("profileName").textContent =
+    user.user_metadata?.full_name || "Не указано";
+
+  const displayName =
+    user.user_metadata?.full_name ||
+    user.email ||
+    "U";
+
+  $("avatar").textContent =
+    displayName.trim().charAt(0).toUpperCase();
+
+  $("profileVerified").textContent =
+    user.email_confirmed_at
+      ? "Подтверждена"
+      : "Ожидает подтверждения";
+
+  showView("dashboardView");
+}
 
 
 // ==========================================
-// 7. ВОССТАНОВЛЕНИЕ ПАРОЛЯ
+// 12. ВЫХОД ИЗ АККАУНТА
 // ==========================================
 
-$("resetForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
+$("logoutBtn").addEventListener(
+  "click",
+  async () => {
+    if (!ensureConfigured() || busy) return;
 
-  $("resetEmailError").textContent = "";
+    setBusy(true);
 
-  if (!ensureConfigured() || busy) return;
+    try {
+      const { error } =
+        await supabase.auth.signOut();
 
-  const email = $("resetEmail").value.trim().toLowerCase();
+      if (error) throw error;
 
-  if (!validEmail(email)) {
-    $("resetEmailError").textContent =
-      "Введите корректный адрес почты.";
+      recoveryMode = false;
 
-    return;
+      showView("authView");
+      setMode("login");
+
+      message(
+        "Вы вышли из аккаунта.",
+        "success"
+      );
+
+    } catch (error) {
+
+      message(
+        readableError(error),
+        "error"
+      );
+
+    } finally {
+
+      setBusy(false);
+
+    }
   }
-
-  setBusy(true);
-
-  try {
-
-    // Создаём специальный адрес возврата.
-    // Он сообщает приложению, что это восстановление пароля.
-
-    const redirectURL = new URL(
-      window.location.pathname,
-      window.location.origin
-    );
-
-    redirectURL.searchParams.set("flow", "recovery");
-
-    const { error } =
-      await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: redirectURL.toString()
-      });
-
-    if (error) throw error;
-
-    message(
-      "Если аккаунт существует, письмо со ссылкой для восстановления отправлено. Проверьте почту.",
-      "success"
-    );
-
-  } catch (error) {
-
-    message(readableError(error), "error");
-
-  } finally {
-
-    setBusy(false);
-
-  }
-});
+);
 
 
 // ==========================================
-// 8. СОЗДАНИЕ НОВОГО ПАРОЛЯ
+// 13. ОБРАБОТКА СОБЫТИЙ SUPABASE AUTH
 // ==========================================
 
-$("newPasswordForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
+if (!configured) {
 
-  $("newPasswordError").textContent = "";
-  $("newPasswordConfirmError").textContent = "";
+  showView("authView");
 
-  if (!ensureConfigured() || busy) return;
+  message(
+    "Проверьте подключение Supabase в app.js.",
+    "error"
+  );
 
-  const password = $("newPassword").value;
-  const confirmation = $("newPasswordConfirm").value;
+} else {
 
-  if (password.length < 8) {
-    $("newPasswordError").textContent =
-      "Минимум 8 символов.";
+  supabase.auth.onAuthStateChange(
+    (event, session) => {
 
-    return;
-  }
+      if (event === "PASSWORD_RECOVERY") {
+        recoveryMode = true;
 
-  if (password !== confirmation) {
-    $("newPasswordConfirmError").textContent =
-      "Пароли не совпадают.";
+        showView("newPasswordView");
 
-    return;
-  }
+        message(
+          "Ссылка подтверждена. Теперь придумайте новый пароль.",
+          "success"
+        );
 
-  setBusy(true);
+        return;
+      }
 
-  try {
+      if (
+        event === "SIGNED_IN" &&
+        session?.user
+      ) {
+        if (recoveryMode) {
+          showView("newPasswordView");
+        } else {
+          renderDashboard(session.user);
+        }
 
-    const { error } = await supabase.auth.updateUser({
-      password: password
-    });
+        return;
+      }
 
-    if (error) throw error;
+      if (event === "SIGNED_OUT") {
+        recoveryMode = false;
 
-    // Завершаем режим восстановления.
+        showView("authView");
+        setMode("login");
+      }
+    }
+  );
 
-    recoveryMode = false;
 
-    // Удаляем специальный параметр из адреса.
+  // ========================================
+  // 14. ПРОВЕРКА СУЩЕСТВУЮЩЕЙ СЕССИИ
+  // ========================================
 
-    const cleanURL = new URL(window.location.href);
+  supabase.auth.getSession().then(
+    ({ data, error }) => {
 
-    cleanURL.searchParams.delete("flow");
-    cleanURL.hash = "";
+      if (error) {
+        showView("authView");
 
-    window.history.replaceState(
-      {},
-      document.title,
-      cleanURL.toString()
-    );
+        message(
+          readableError(error),
+          "error"
+        );
 
-    $("newPasswordForm").reset();
+        return;
+      }
 
-    await renderDashboard();
+      const session = data.session;
 
-    message(
-      "Пароль успешно изменён! Теперь вы можете пользоваться аккаунтом.",
-      "success"
-    );
+      if (recoveryMode) {
+        if (session?.user) {
 
-  } catch (error) {
+          showView("newPasswordView");
 
-    message(readableError(error), "error");
+          message(
+            "Придумайте новый пароль для своего аккаунта.",
+            "success"
+          );
 
-  } finally {
+        } else {
 
-    setBusy(false);
+          showView("authView");
+
+          message(
+            "Сессия восстановления не найдена. Запросите новое письмо.",
+            "error"
+          );
+        }
+
+        return;
+      }
+
+      if (session?.user) {
+        renderDashboard(session.user);
+      } else {
+        showView("authView");
+      }
+    }
+  );
+
+}
+tBusy(false);
 
   }
 });
