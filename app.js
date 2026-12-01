@@ -82,6 +82,35 @@ function clearErrors() {
   });
 }
 
+function clearAllAuthFields() {
+  [
+    "authForm",
+    "resetForm",
+    "newPasswordForm"
+  ].forEach(id => {
+    const form = $(id);
+    if (form) form.reset();
+  });
+
+  [
+    "fullName",
+    "email",
+    "password",
+    "confirmPassword",
+    "resetEmail",
+    "newPassword",
+    "newPasswordConfirm"
+  ].forEach(id => {
+    const field = $(id);
+    if (field) {
+      field.value = "";
+      field.defaultValue = "";
+    }
+  });
+
+  clearErrors();
+}
+
 function setBusy(formId, value) {
   busy = value;
 
@@ -223,7 +252,7 @@ function setMode(nextMode) {
       : 'Зарегистрироваться <span>→</span>';
 
   $("password").autocomplete =
-    mode === "login" ? "current-password" : "new-password";
+    mode === "login" ? "off" : "new-password";
 }
 
 $("loginTab")?.addEventListener("click", () => setMode("login"));
@@ -293,7 +322,8 @@ $("authForm")?.addEventListener("submit", async event => {
 
       if (error) throw error;
 
-      $("authForm").reset();
+      clearAllAuthFields();
+
       message(
         "Регистрация отправлена. Проверьте почту.",
         "success"
@@ -486,25 +516,7 @@ $("logoutBtn")?.addEventListener("click", async () => {
 
     recoveryMode = false;
 
-    $("authForm")?.reset();
-    $("resetForm")?.reset();
-    $("newPasswordForm")?.reset();
-
-    [
-      "fullName",
-      "email",
-      "password",
-      "confirmPassword",
-      "resetEmail",
-      "newPassword",
-      "newPasswordConfirm"
-    ].forEach(id => {
-      const field = $(id);
-      if (field) field.value = "";
-    });
-
-    clearErrors();
-    clearMessage();
+    clearAllAuthFields();
 
     clearInterval(resetTimer);
     resetTimer = null;
@@ -547,25 +559,7 @@ if (!configured || !supabase) {
 
     if (event === "SIGNED_OUT") {
       recoveryMode = false;
-
-      $("authForm")?.reset();
-      $("resetForm")?.reset();
-      $("newPasswordForm")?.reset();
-
-      [
-        "fullName",
-        "email",
-        "password",
-        "confirmPassword",
-        "resetEmail",
-        "newPassword",
-        "newPasswordConfirm"
-      ].forEach(id => {
-        const field = $(id);
-        if (field) field.value = "";
-      });
-
-      clearErrors();
+      clearAllAuthFields();
       showView("authView");
       setMode("login");
     }
@@ -595,6 +589,7 @@ if (!configured || !supabase) {
       } else if (session?.user) {
         renderDashboard(session.user);
       } else {
+        clearAllAuthFields();
         showView("authView");
       }
     })
