@@ -1,3 +1,4 @@
+
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const SUPABASE_URL = "https://nyhvigbiibdlvollaiuu.supabase.co";
@@ -485,12 +486,38 @@ $("logoutBtn")?.addEventListener("click", async () => {
 
     recoveryMode = false;
 
+    $("authForm")?.reset();
+    $("resetForm")?.reset();
+    $("newPasswordForm")?.reset();
+
+    [
+      "fullName",
+      "email",
+      "password",
+      "confirmPassword",
+      "resetEmail",
+      "newPassword",
+      "newPasswordConfirm"
+    ].forEach(id => {
+      const field = $(id);
+      if (field) field.value = "";
+    });
+
+    clearErrors();
+    clearMessage();
+
+    clearInterval(resetTimer);
+    resetTimer = null;
+    resetUntil = 0;
+
     showView("authView");
     setMode("login");
 
     message("Вы вышли из аккаунта.", "success");
+
   } catch (error) {
     message(readableError(error), "error");
+
   } finally {
     busy = false;
     button.disabled = false;
@@ -520,6 +547,25 @@ if (!configured || !supabase) {
 
     if (event === "SIGNED_OUT") {
       recoveryMode = false;
+
+      $("authForm")?.reset();
+      $("resetForm")?.reset();
+      $("newPasswordForm")?.reset();
+
+      [
+        "fullName",
+        "email",
+        "password",
+        "confirmPassword",
+        "resetEmail",
+        "newPassword",
+        "newPasswordConfirm"
+      ].forEach(id => {
+        const field = $(id);
+        if (field) field.value = "";
+      });
+
+      clearErrors();
       showView("authView");
       setMode("login");
     }
