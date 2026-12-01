@@ -100,7 +100,7 @@
             </button>
           </div>
 
-          <form id="authForm" novalidate>
+          <form id="authForm" autocomplete="off" novalidate>
 
             <div class="field" id="nameField" hidden>
               <label for="fullName">Имя</label>
@@ -109,7 +109,7 @@
                 id="fullName"
                 name="fullName"
                 type="text"
-                autocomplete="name"
+                autocomplete="off"
                 placeholder="Как к вам обращаться"
                 maxlength="60"
                 aria-describedby="nameError"
@@ -125,7 +125,7 @@
                 id="email"
                 name="email"
                 type="email"
-                autocomplete="email"
+                autocomplete="off"
                 placeholder="name@example.com"
                 required
                 maxlength="254"
@@ -142,7 +142,7 @@
                 id="password"
                 name="password"
                 type="password"
-                autocomplete="current-password"
+                autocomplete="new-password"
                 placeholder="Не менее 8 символов"
                 required
                 minlength="8"
@@ -204,7 +204,7 @@
             </p>
           </div>
 
-          <form id="resetForm" novalidate>
+          <form id="resetForm" autocomplete="off" novalidate>
 
             <div class="field">
               <label for="resetEmail">Электронная почта</label>
@@ -213,7 +213,7 @@
                 id="resetEmail"
                 name="resetEmail"
                 type="email"
-                autocomplete="email"
+                autocomplete="off"
                 placeholder="name@example.com"
                 required
                 maxlength="254"
@@ -241,7 +241,7 @@
             </p>
           </div>
 
-          <form id="newPasswordForm" novalidate>
+          <form id="newPasswordForm" autocomplete="off" novalidate>
 
             <div class="field">
               <label for="newPassword">Новый пароль</label>
@@ -334,7 +334,7 @@
 
   </main>
 
-  <script type="module" src="./app.js?v=8"></script>
+  <script type="module" src="./app.js?v=9"></script>
 
 </body>
 </html>
