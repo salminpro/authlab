@@ -6,8 +6,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
   3. Вставьте их ниже. Эти два значения предназначены для браузера.
   НИКОГДА не вставляйте сюда service_role/secret key.
 */
-const SUPABASE_URL = "ВСТАВЬТЕ_PROJECT_URL";
-const SUPABASE_ANON_KEY = "ВСТАВЬТЕ_ANON_PUBLIC_KEY";
+const SUPABASE_URL = "https://nyhvigbiibdlvollaiuu.supabase.com";
+const SUPABASE_ANON_KEY = "sb_publishable_GfAcESfUwY_S1UPIdXaLLg_RRL1dXxl";
 
 const configured = SUPABASE_URL.startsWith("https://") &&
   !SUPABASE_URL.includes("ВСТАВЬТЕ") &&
