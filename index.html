@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101522">
+  <meta name="description" content="Демонстрационный модуль безопасной аутентификации веб-приложения">
+  <title>AuthLab — аутентификация</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="./"><span class="brand-mark">A</span><span>Auth<span class="accent">Lab</span></span></a>
+      <span class="top-note"><span class="status-dot"></span> Демонстрационный проект</span>
+    </header>
+
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">БЕЗОПАСНОСТЬ · ДОСТУП · КОНТРОЛЬ</p>
+        <h1>Ваш аккаунт.<br><span>Под вашим контролем.</span></h1>
+        <p class="hero-text">Регистрация, вход, подтверждение электронной почты и восстановление доступа — в одном простом интерфейсе.</p>
+        <div class="feature-list">
+          <div><span class="feature-icon">✓</span><span>Проверка введённых данных</span></div>
+          <div><span class="feature-icon">✓</span><span>Подтверждение электронной почты</span></div>
+          <div><span class="feature-icon">✓</span><span>Безопасное восстановление пароля</span></div>
+        </div>
+      </div>
+
+      <section class="auth-card" aria-label="Форма аутентификации">
+        <div id="authView">
+          <div class="card-heading">
+            <p class="eyebrow">ЛИЧНЫЙ КАБИНЕТ</p>
+            <h2 id="formTitle">С возвращением</h2>
+            <p id="formSubtitle">Войдите, чтобы продолжить работу.</p>
+          </div>
+
+          <div class="tabs" role="tablist">
+            <button class="tab active" id="loginTab" type="button">Вход</button>
+            <button class="tab" id="registerTab" type="button">Регистрация</button>
+          </div>
+
+          <form id="authForm" novalidate>
+            <div class="field" id="nameField" hidden>
+              <label for="fullName">Имя</label>
+              <input id="fullName" name="fullName" type="text" autocomplete="name" placeholder="Как к вам обращаться" maxlength="60">
+              <small class="field-error" id="nameError"></small>
+            </div>
+            <div class="field">
+              <label for="email">Электронная почта</label>
+              <input id="email" name="email" type="email" autocomplete="email" placeholder="name@example.com" required maxlength="254">
+              <small class="field-error" id="emailError"></small>
+            </div>
+            <div class="field" id="passwordField">
+              <label for="password">Пароль</label>
+              <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Не менее 8 символов" required minlength="8">
+              <small class="field-error" id="passwordError"></small>
+            </div>
+            <div class="field" id="confirmField" hidden>
+              <label for="confirmPassword">Повторите пароль</label>
+              <input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" placeholder="Введите пароль ещё раз">
+              <small class="field-error" id="confirmError"></small>
+            </div>
+            <button class="primary-btn" id="submitBtn" type="submit">Войти <span>→</span></button>
+          </form>
+
+          <button class="text-btn" id="forgotBtn" type="button">Забыли пароль?</button>
+          <div class="divider"><span>ЗАЩИЩЁННОЕ СОЕДИНЕНИЕ</span></div>
+          <p class="privacy-note">Никогда не сообщайте пароль другим людям. Сервис не отображает и не хранит пароль в открытом виде.</p>
+        </div>
+
+        <div id="resetView" hidden>
+          <button class="back-btn" id="backToAuth" type="button">← Назад</button>
+          <div class="card-heading">
+            <p class="eyebrow">ВОССТАНОВЛЕНИЕ ДОСТУПА</p>
+            <h2>Сброс пароля</h2>
+            <p>Укажите почту, и мы отправим ссылку для создания нового пароля.</p>
+          </div>
+          <form id="resetForm" novalidate>
+            <div class="field">
+              <label for="resetEmail">Электронная почта</label>
+              <input id="resetEmail" type="email" autocomplete="email" placeholder="name@example.com" required maxlength="254">
+              <small class="field-error" id="resetEmailError"></small>
+            </div>
+            <button class="primary-btn" type="submit">Отправить ссылку <span>→</span></button>
+          </form>
+        </div>
+
+        <div id="newPasswordView" hidden>
+          <div class="card-heading">
+            <p class="eyebrow">ВОССТАНОВЛЕНИЕ ДОСТУПА</p>
+            <h2>Новый пароль</h2>
+            <p>Придумайте новый пароль для своего аккаунта.</p>
+          </div>
+          <form id="newPasswordForm" novalidate>
+            <div class="field">
+              <label for="newPassword">Новый пароль</label>
+              <input id="newPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Не менее 8 символов" required>
+              <small class="field-error" id="newPasswordError"></small>
+            </div>
+            <div class="field">
+              <label for="newPasswordConfirm">Повторите новый пароль</label>
+              <input id="newPasswordConfirm" type="password" autocomplete="new-password" placeholder="Повторите пароль" required>
+              <small class="field-error" id="newPasswordConfirmError"></small>
+            </div>
+            <button class="primary-btn" type="submit">Сохранить пароль <span>→</span></button>
+          </form>
+        </div>
+
+        <div id="dashboardView" hidden>
+          <div class="profile-avatar" id="avatar">U</div>
+          <p class="eyebrow">ЛИЧНЫЙ КАБИНЕТ</p>
+          <h2>Вы вошли в систему</h2>
+          <p class="muted">Аутентификация прошла успешно.</p>
+          <div class="profile-box">
+            <span class="profile-label">Электронная почта</span>
+            <strong id="profileEmail">—</strong>
+            <span class="profile-label">Имя пользователя</span>
+            <strong id="profileName">—</strong>
+            <span class="profile-label">Статус почты</span>
+            <strong id="profileVerified">—</strong>
+          </div>
+          <button class="primary-btn" id="logoutBtn" type="button">Выйти из аккаунта <span>↗</span></button>
+        </div>
+
+        <div id="message" class="message" role="status" aria-live="polite" hidden></div>
+      </section>
+    </section>
+
+    <footer><span>AuthLab · Учебный проект по ревьюированию</span><span>HTML · CSS · JavaScript · Supabase</span></footer>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
